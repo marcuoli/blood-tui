@@ -1,0 +1,69 @@
+namespace dashboard
+
+@derive(Copy)
+pub struct State {
+    page: u64 = 0,
+    paused: bool = false,
+    quit: bool = false,
+}
+
+pub fn input(mut state: State, key: u8, pages: u64 = 1) {
+    if key == 113 || key == 81 || key == 3 { state.quit = true }
+    if key == 112 || key == 80 { state.paused = !state.paused }
+    if key >= 49 && key <= 57 && key.to_u64()-49 < pages { state.page = key.to_u64()-49 }
+}
+
+/// Render a complete plain frame. The caller owns the terminal and refresh clock.
+pub fn frame(title: str, rows: [str], footer: str, width: u64 = 80, height: u64 = 24) -> str {
+    if height == 0 || width == 0 { return "" }
+    let result = ui.tokens.fit(terminal.sanitize(title),width,.Right)
+    if height == 1 { return result }
+    let list = tui.VList.new(rows.len()+1)
+    for row in rows {
+        if list.len() >= height-2 { break }
+        let _ = list.push(1)
+        result.push("\r\n")
+        result.push(ui.tokens.fit(terminal.sanitize(row),width,.Right))
+    }
+    result.push("\r\n")
+    result.push(ui.tokens.fit(terminal.sanitize(footer),width,.Right))
+    move result
+}
+
+test "pause affects the display only" {
+    let state = State {}
+    input(mut state,112)
+    input(mut state,50,2)
+    assert state.paused && state.page == 1
+    input(mut state,113)
+    assert state.quit
+    assert frame("App",["a","b"],"Q",10,3) == "App\r\na\r\nQ"
+}
+
+/// A session always owns cleanup, even if redirected streams disable drawing.
+pub linear struct Session { priv host: terminal.Host }
+
+pub fn Session.open() -> Session needs { terminal.HostSys, std.os.Libc, std.os.ExitCleanup } {
+    Session { host: terminal.Host.open_options(terminal.HostOptions { mouse: false, probes: false, kitty: false }) }
+}
+
+pub fn Session.active(s: Session) -> bool { s.host.is_tty() }
+
+pub fn Session.close(move s: Session) needs { terminal.HostSys, std.os.Libc, std.os.ExitCleanup } {
+    let Session { host } = move s
+    let _ = terminal.Host.close(move host)
+}
+
+/// Poll with a short absolute deadline. Consume only single-key commands,
+/// never an escape sequence or a synthetic window-size report.
+pub fn Session.poll(mut s: Session, mut state: State, pages: u64) needs { terminal.HostSys, std.os.Libc, std.os.ExitCleanup } {
+    let bytes: [u8; 128] = [0; 128]
+    let count = s.host.read(std.perf.now_ns()+100000,mut bytes)
+    if count == 1 && !s.host.last_read_was_report() { input(mut state,bytes[0],pages) }
+}
+
+pub fn Session.draw(mut s: Session, title: str, rows: [str], footer: str) needs { terminal.HostSys, std.os.Libc, std.os.ExitCleanup } {
+    let size = s.host.size()
+    let body = frame(title,rows,footer,size.ws_col.to_u64(),size.ws_row.to_u64())
+    let _ = s.host.write("\u{1b}[H\u{1b}[2J$body")
+}
