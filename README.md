@@ -8,7 +8,7 @@ Terminal dashboards for Blood 0.0.25. The import namespace is `dashboard`. Licen
 dashboard.frame("Status",["Ready"],"Q Quit",80,24)
 ```
 
-Call Session.open once and defer close on every exit path. Only draw or poll while active. Poll with a page count, inspect State.quit and skip content refresh while paused. Keys 1 through 9 select pages. P toggles pause and Q requests exit. The caller owns refresh timing. frame also supports deterministic rendering without accessing a device.
+The executable opens and closes the official terminal.Host at its service boundary. Only draw or poll while active. Use dispatch with the raw bytes, synthetic-report bit and page count, inspect State.quit and skip content refresh while paused. Keys 1 through 9 select pages. P toggles pause and Q requests exit. The caller owns refresh timing. repaint adds a home and clear prefix. frame supports deterministic rendering without accessing a device.
 
 ## Boundaries
 

@@ -40,30 +40,21 @@ test "pause affects the display only" {
     assert frame("App",["a","b"],"Q",10,3) == "App\r\na\r\nQ"
 }
 
-/// A session always owns cleanup, even if redirected streams disable drawing.
-pub linear struct Session { priv host: terminal.Host }
-
-pub fn Session.open() -> Session needs { terminal.HostSys, std.os.Libc, std.os.ExitCleanup } {
-    Session { host: terminal.Host.open_options(terminal.HostOptions { mouse: false, probes: false, kitty: false }) }
+/// The application passes raw host input with synthetic resize reports marked.
+pub fn dispatch(mut state: State, bytes: [u8], synthetic: bool, pages: u64) {
+    if !synthetic && bytes.len() == 1 { input(mut state,bytes[0],pages) }
 }
 
-pub fn Session.active(s: Session) -> bool { s.host.is_tty() }
-
-pub fn Session.close(move s: Session) needs { terminal.HostSys, std.os.Libc, std.os.ExitCleanup } {
-    let Session { host } = move s
-    let _ = terminal.Host.close(move host)
+pub fn repaint(title: str, rows: [str], footer: str, width: u64, height: u64) -> str {
+    let body = frame(title,rows,footer,width,height)
+    "\u{1b}[H\u{1b}[2J$body"
 }
 
-/// Poll with a short absolute deadline. Consume only single-key commands,
-/// never an escape sequence or a synthetic window-size report.
-pub fn Session.poll(mut s: Session, mut state: State, pages: u64) needs { terminal.HostSys, std.os.Libc, std.os.ExitCleanup } {
-    let bytes: [u8; 128] = [0; 128]
-    let count = s.host.read(std.perf.now_ns()+100000,mut bytes)
-    if count == 1 && !s.host.last_read_was_report() { input(mut state,bytes[0],pages) }
-}
-
-pub fn Session.draw(mut s: Session, title: str, rows: [str], footer: str) needs { terminal.HostSys, std.os.Libc, std.os.ExitCleanup } {
-    let size = s.host.size()
-    let body = frame(title,rows,footer,size.ws_col.to_u64(),size.ws_row.to_u64())
-    let _ = s.host.write("\u{1b}[H\u{1b}[2J$body")
+test "terminal reports and escape sequences never navigate" {
+    let state = State {}
+    dispatch(mut state,b"2",true,2)
+    dispatch(mut state,b"\x1b[2",false,2)
+    assert state.page == 0
+    dispatch(mut state,b"2",false,2)
+    assert state.page == 1
 }

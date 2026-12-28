@@ -3,7 +3,7 @@ namespace dashboard
 pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
     let state = State {}
     input(mut state,112)
-    input(mut state,50,2)
+    dispatch(mut state,b"2",false,2)
     assert state.paused && state.page == 1
     let name = if state.page == 1 { "clients" } else { "overview" }
     let status = if state.paused { "paused" } else { "live" }
