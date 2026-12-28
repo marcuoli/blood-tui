@@ -1,0 +1,60 @@
+namespace dashboard
+
+@derive(Copy)
+pub struct State {
+    page: u64 = 0,
+    paused: bool = false,
+    quit: bool = false,
+}
+
+pub fn input(mut state: State, key: u8, pages: u64 = 1) {
+    if key == 113 || key == 81 || key == 3 { state.quit = true }
+    if key == 112 || key == 80 { state.paused = !state.paused }
+    if key >= 49 && key <= 57 && key.to_u64()-49 < pages { state.page = key.to_u64()-49 }
+}
+
+/// Render a complete plain frame. The caller owns the terminal and refresh clock.
+pub fn frame(title: str, rows: [str], footer: str, width: u64 = 80, height: u64 = 24) -> str {
+    if height == 0 || width == 0 { return "" }
+    let result = ui.tokens.fit(terminal.sanitize(title),width,.Right)
+    if height == 1 { return result }
+    let list = tui.VList.new(rows.len()+1)
+    for row in rows {
+        if list.len() >= height-2 { break }
+        let _ = list.push(1)
+        result.push("\r\n")
+        result.push(ui.tokens.fit(terminal.sanitize(row),width,.Right))
+    }
+    result.push("\r\n")
+    result.push(ui.tokens.fit(terminal.sanitize(footer),width,.Right))
+    move result
+}
+
+test "pause affects the display only" {
+    let state = State {}
+    input(mut state,112)
+    input(mut state,50,2)
+    assert state.paused && state.page == 1
+    input(mut state,113)
+    assert state.quit
+    assert frame("App",["a","b"],"Q",10,3) == "App\r\na\r\nQ"
+}
+
+/// The application passes raw host input with synthetic resize reports marked.
+pub fn dispatch(mut state: State, bytes: [u8], synthetic: bool, pages: u64) {
+    if !synthetic && bytes.len() == 1 { input(mut state,bytes[0],pages) }
+}
+
+pub fn repaint(title: str, rows: [str], footer: str, width: u64, height: u64) -> str {
+    let body = frame(title,rows,footer,width,height)
+    "\u{1b}[H\u{1b}[2J$body"
+}
+
+test "terminal reports and escape sequences never navigate" {
+    let state = State {}
+    dispatch(mut state,b"2",true,2)
+    dispatch(mut state,b"\x1b[2",false,2)
+    assert state.page == 0
+    dispatch(mut state,b"2",false,2)
+    assert state.page == 1
+}
