@@ -1,6 +1,6 @@
 # blood-tui
 
-Terminal dashboards for Blood 0.0.25. The import namespace is `dashboard`. Licensed under UPL 1.0.
+Terminal dashboards for Blood 0.0.26. The import namespace is `dashboard`. Licensed under UPL 1.0.
 
 ## Usage
 
@@ -16,7 +16,7 @@ The official terminal host uses platform FFI. Verify capabilities and terminal r
 
 ## Reproduce the contract
 
-Use the official [Blood toolchain](https://github.com/anomalyco/blood/releases/tag/v0.0.25).
+Use the official [Blood toolchain](https://github.com/anomalyco/blood/releases/tag/v0.0.26).
 From an isolated checkout run the following commands.
 
 ```sh
